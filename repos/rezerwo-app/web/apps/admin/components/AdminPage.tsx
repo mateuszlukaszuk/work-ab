@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { getBookings, getRooms, type Booking, type Room } from "@rezerwo/api-client";
 import { formatBookingRange } from "@rezerwo/date-utils";
 import { AppHeader, Badge, Card, Stat, Table } from "@rezerwo/ui";
+import { formatNextBooking, nextBooking } from "./next-booking";
 
 const offices = ["Warszawa", "Lizbona"];
 
@@ -15,6 +16,7 @@ export default function AdminPage() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [office, setOffice] = useState(offices[0]);
   const [error, setError] = useState("");
+  const [openedAt] = useState(() => Date.now());
 
   useEffect(() => {
     void Promise.all([getRooms(), getBookings()])
@@ -43,13 +45,17 @@ export default function AdminPage() {
       </div>
       <div className="grid">
         <Card title="Sale biura" subtitle={`${officeRooms.length} sal`}>
-          <Table columns={["Sala", "Pojemność", "Stawka", "Wyposażenie"]} empty={officeRooms.length === 0 ? <p className="empty">Brak sal w tym biurze.</p> : undefined}>
-            {officeRooms.map((room) => <tr key={room.id}>
-              <td><span className="cell-room"><span className={`dot dot-${officeTone(room.office)}`} aria-hidden="true" />{room.name}</span></td>
-              <td>{room.capacity} os.</td>
-              <td>{formatMoney(room.hourlyRateMinor)}/h</td>
-              <td>{room.equipment?.length ? <span className="chips">{room.equipment.map((item) => <Badge key={item}>{item}</Badge>)}</span> : <span className="muted">brak</span>}</td>
-            </tr>)}
+          <Table columns={["Sala", "Pojemność", "Stawka", "Wyposażenie", "Najbliższa rezerwacja"]} empty={officeRooms.length === 0 ? <p className="empty">Brak sal w tym biurze.</p> : undefined}>
+            {officeRooms.map((room) => {
+              const next = nextBooking(bookings, room.id, openedAt);
+              return <tr key={room.id}>
+                <td><span className="cell-room"><span className={`dot dot-${officeTone(room.office)}`} aria-hidden="true" />{room.name}</span></td>
+                <td>{room.capacity} os.</td>
+                <td>{formatMoney(room.hourlyRateMinor)}/h</td>
+                <td>{room.equipment?.length ? <span className="chips">{room.equipment.map((item) => <Badge key={item}>{item}</Badge>)}</span> : <span className="muted">brak</span>}</td>
+                <td>{next ? formatNextBooking(next, room.office) : <span className="muted">brak</span>}</td>
+              </tr>;
+            })}
           </Table>
         </Card>
         <Card title="Rezerwacje biura" subtitle={`${officeBookings.length} łącznie`}>
